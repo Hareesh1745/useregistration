@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Captcha Verification</title>
+    <style>
+        body {
+            margin: 0;
+            font-family: Arial;
+            background: linear-gradient(135deg, #43e97b, #38f9d7);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            height: 100vh;
+        }
+        .card {
+            background: white;
+            padding: 40px;
+            border-radius: 15px;
+            width: 300px;
+            text-align: center;
+            box-shadow: 0 10px 25px rgba(0,0,0,0.2);
+        }
+        #captchaText {
+            font-size: 22px;
+            font-weight: bold;
+            letter-spacing: 5px;
+            background: #f1f1f1;
+            padding: 10px;
+            margin-bottom: 15px;
+            border-radius: 8px;
+        }
+        input {
+            width: 100%;
+            padding: 10px;
+            border-radius: 8px;
+            border: 1px solid #ccc;
+            margin-bottom: 15px;
+        }
+        button {
+            width: 100%;
+            padding: 10px;
+            border: none;
+            border-radius: 8px;
+            background: #43e97b;
+            color: white;
+            font-size: 16px;
+            cursor: pointer;
+        }
+        button:hover {
+            background: #2ecc71;
+        }
+        .refresh-btn {
+    background: orange;
+    color: white;
+    border: none;
+    padding: 8px 15px;
+    border-radius: 6px;
+    cursor: pointer;
+}
+
+    </style>
+</head>
+<body>
+
+<div class="card">
+    <h2>Verify You Are Human</h2>
+    <div id="captchaText"></div>
+    <div id="errorMessage" style="color:red; margin-bottom:10px;"></div>
+
+
+    <form id="captchaForm">
+    <input type="text" name="captchaInput" id="captchaInput" required>
+    <button type="submit">Verify</button>
+</form>
+
+</div>
+
+<script>
+
+function loadCaptcha() {
+    fetch("/get-captcha")
+        .then(res => res.json())
+        .then(data => {
+            document.getElementById("captchaText").innerText = data.captcha;
+        });
+}
+
+loadCaptcha();
+
+document.getElementById("captchaForm").addEventListener("submit", function(e) {
+    e.preventDefault();
+
+    const captchaInput = document.getElementById("captchaInput").value;
+
+    fetch("/verify-captcha", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ captchaInput })
+    })
+    .then(async res => {
+
+        const contentType = res.headers.get("content-type");
+
+        // If server returned HTML (correct captcha)
+        if (contentType && contentType.includes("text/html")) {
+            const html = await res.text();
+            document.open();
+            document.write(html);
+            document.close();
+            return;
+        }
+
+        // Otherwise it's JSON (error case)
+        const data = await res.json();
+
+        if (data.redirect) {
+            alert(data.message);
+            window.location.href = "/";
+            return;
+        }
+
+        if (!data.success) {
+            document.getElementById("errorMessage").innerText = data.message;
+            document.getElementById("captchaInput").value = "";
+            loadCaptcha();
+        }
+    });
+});
+</script>
+
+
+</body>
+</html>
